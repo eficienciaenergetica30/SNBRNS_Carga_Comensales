@@ -1,0 +1,16 @@
+---
+applications:
+  - name: carga-archivo-comensales
+    memory: 1G
+    disk_quota: 1G
+    instances: 1
+    buildpacks:
+      - python_buildpack
+    random-route: true
+    health-check-type: http
+    health-check-http-endpoint: /
+    env:
+      MAX_CONTENT_LENGTH_MB: "25"
+      EJECUTAR_PROCESO_POSTERIOR: "true"
+      TEMP_FILE_TTL_HOURS: "24"
+      UPLOAD_FOLDER: "/tmp/temp_uploads"

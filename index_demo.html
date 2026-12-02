@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Carga Clientes AyB — Avance Backend</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; color: #222; background: #f8f9fa; }
+    .box { background: #fff; border: 1px solid #ddd; padding: 16px; border-radius: 6px; margin-bottom: 16px; }
+    .hidden { display: none; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    select, input, button { padding: 6px 10px; font-size: 14px; }
+    button { cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; }
+    th { background: #e9ecef; text-align: left; }
+    .num { text-align: right; }
+    .center { text-align: center; }
+    .msg { margin-top: 10px; font-size: 14px; color: #0b5ed7; }
+    .err { color: #b02a37; }
+    .table-wrap { max-height: 480px; overflow-y: auto; border: 1px solid #ddd; }
+  </style>
+</head>
+<body>
+  <h2>Carga de Clientes AyB (Vista de validación)</h2>
+
+  <!-- Paso 1: Subir Excel -->
+  <div class="box">
+    <form id="uploadForm" class="row">
+      <input type="file" id="excelFile" accept=".xlsx,.xls" required />
+      <button type="submit" id="btnSubir">Procesar archivo</button>
+    </form>
+    <div id="statusMsg" class="msg"></div>
+  </div>
+
+  <!-- Paso 2: Selección de año y mes -->
+  <div id="filtrosBox" class="box hidden">
+    <div class="row">
+      <label>Año:
+        <select id="selectAnio"></select>
+      </label>
+      <label>Mes:
+        <select id="selectMes">
+          <option value="">Todos</option>
+        </select>
+      </label>
+      <button type="button" id="btnConsultar">Consultar</button>
+    </div>
+  </div>
+
+  <!-- Paso 3: Tabla de resultados -->
+  <div id="resultadosBox" class="box hidden">
+    <p id="resumenTexto"><strong>Registros:</strong> 0</p>
+    <div class="table-wrap">
+      <table>
+        <thead id="tablaHead"></thead>
+        <tbody id="tablaBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let fileId = null;
+
+    const uploadForm = document.getElementById("uploadForm");
+    const statusMsg = document.getElementById("statusMsg");
+    const filtrosBox = document.getElementById("filtrosBox");
+    const resultadosBox = document.getElementById("resultadosBox");
+    const selectAnio = document.getElementById("selectAnio");
+    const selectMes = document.getElementById("selectMes");
+    const btnConsultar = document.getElementById("btnConsultar");
+
+    uploadForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("excelFile");
+      if (!input.files.length) return;
+
+      const formData = new FormData();
+      formData.append("file", input.files[0]);
+      statusMsg.className = "msg";
+      statusMsg.textContent = "Leyendo archivo...";
+      resultadosBox.classList.add("hidden");
+
+      const res = await fetch("/upload", { method: "POST", body: formData });
+      const data = await res.json();
+
+      if (!data.ok) {
+        statusMsg.className = "msg err";
+        statusMsg.textContent = data.error;
+        filtrosBox.classList.add("hidden");
+        return;
+      }
+
+      fileId = data.file_id;
+      statusMsg.textContent = `Archivo válido. ${data.total_registros} registros limpios encontrados.`;
+
+      selectAnio.innerHTML = data.anios
+        .map((a) => `<option value="${a}">${a}</option>`)
+        .join("");
+
+      selectMes.innerHTML = `<option value="">Todos</option>`;
+      filtrosBox.classList.remove("hidden");
+    });
+
+    selectAnio.addEventListener("change", () => {
+      selectMes.innerHTML = `<option value="">Todos</option>`;
+    });
+
+    btnConsultar.addEventListener("click", async () => {
+      if (!fileId) return;
+      const anio = selectAnio.value;
+      const mes = selectMes.value;
+      const qs = mes ? `?mes=${encodeURIComponent(mes)}` : "";
+
+      const res = await fetch(`/datos/${fileId}/${anio}${qs}`);
+      const data = await res.json();
+
+      if (!data.ok) {
+        statusMsg.className = "msg err";
+        statusMsg.textContent = data.error;
+        return;
+      }
+
+      selectMes.innerHTML =
+        `<option value="">Todos</option>` +
+        data.meses_disponibles
+          .map((m) => `<option value="${m}" ${m === mes ? "selected" : ""}>${m}</option>`)
+          .join("");
+
+      const totalesTexto = data.metricas
+        .map((m) => `${m}: ${Number(data.totales[m]).toLocaleString("es-MX")}`)
+        .join(" | ");
+
+      document.getElementById("resumenTexto").innerHTML =
+        `<strong>Registros encontrados:</strong> ${data.total_filas} &nbsp;—&nbsp; ${totalesTexto}`;
+
+      document.getElementById("tablaHead").innerHTML = `
+        <tr>
+          <th>Año</th>
+          <th>Mes</th>
+          <th>Centro de costos</th>
+          <th>Unidad</th>
+          ${data.metricas.map((m) => `<th class="num">${m}</th>`).join("")}
+        </tr>
+      `;
+
+      document.getElementById("tablaBody").innerHTML = data.registros
+        .map(
+          (r) => `
+          <tr>
+            <td>${r["Año"]}</td>
+            <td>${r["Mes"]}</td>
+            <td class="center">${r["Centro de costos"]}</td>
+            <td>${r["Unidad"]}</td>
+            ${data.metricas.map((m) => `<td class="num">${Number(r[m]).toLocaleString("es-MX")}</td>`).join("")}
+          </tr>
+        `
+        )
+        .join("");
+
+      resultadosBox.classList.remove("hidden");
+    });
+  </script>
+</body>
+</html>

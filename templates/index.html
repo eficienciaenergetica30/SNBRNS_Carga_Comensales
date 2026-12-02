@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carga de comensales</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background-color: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <div class="max-w-7xl mx-auto px-4 py-8">
+    <header class="mb-6">
+      <h1 class="text-2xl font-bold text-slate-900">Carga de comensales</h1>
+      <p class="text-sm text-slate-600">Sube el archivo Excel, revisa la información y selecciona el año o mes que deseas procesar.</p>
+    </header>
+
+    <!-- Paso 1: Carga de archivo -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+      <form id="uploadForm" class="flex flex-col sm:flex-row items-start sm:items-end gap-4">
+        <div class="w-full sm:flex-1">
+          <label for="excelFile" class="block text-sm font-medium text-slate-700 mb-1">
+            1. Seleccionar archivo Excel (.xlsx)
+          </label>
+          <input
+            type="file"
+            id="excelFile"
+            name="file"
+            accept=".xlsx,.xls"
+            required
+            class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-slate-300 rounded-lg cursor-pointer"
+          />
+        </div>
+        <button
+          type="submit"
+          id="btnProcesar"
+          class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm transition disabled:opacity-50"
+        >
+          Leer archivo
+        </button>
+      </form>
+
+      <div id="statusAlert" class="hidden mt-4 p-3 rounded-lg text-sm"></div>
+    </section>
+
+    <!-- Pasos 2, 3 y 4: Filtros auto-actualizables y acción de carga -->
+    <section id="selectorSection" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div class="flex flex-col sm:flex-row gap-4 flex-1">
+
+          <!-- Dropdown personalizado: Año -->
+          <div class="w-full sm:w-72 relative" id="dropdownAnioWrapper">
+            <label class="block text-sm font-medium text-slate-700 mb-1">
+              2. Año detectado
+            </label>
+            <button
+              type="button"
+              id="btnDropdownAnio"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              class="w-full flex items-center justify-between gap-2 bg-white border border-slate-300 hover:border-blue-400 rounded-xl px-3.5 py-2.5 text-sm text-left shadow-sm transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+            >
+              <span id="labelDropdownAnio" class="font-medium text-slate-800 truncate">Selecciona un año</span>
+              <svg id="iconDropdownAnio" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            <div
+              id="menuDropdownAnio"
+              role="listbox"
+              class="hidden opacity-0 scale-95 -translate-y-1 origin-top transition-all duration-150 ease-out absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-64 overflow-y-auto custom-scroll py-1.5"
+            ></div>
+          </div>
+
+          <!-- Dropdown personalizado: Mes -->
+          <div class="w-full sm:w-64 relative" id="dropdownMesWrapper">
+            <label class="block text-sm font-medium text-slate-700 mb-1">
+              3. Filtrar por mes (opcional)
+            </label>
+            <button
+              type="button"
+              id="btnDropdownMes"
+              disabled
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              class="w-full flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-left shadow-sm transition-all duration-150 disabled:opacity-55 disabled:cursor-not-allowed enabled:bg-white enabled:border-slate-300 enabled:hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+            >
+              <span id="labelDropdownMes" class="text-slate-500 truncate">Cargando meses...</span>
+              <svg id="iconDropdownMes" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            <div
+              id="menuDropdownMes"
+              role="listbox"
+              class="hidden opacity-0 scale-95 -translate-y-1 origin-top transition-all duration-150 ease-out absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-64 overflow-y-auto custom-scroll py-1.5"
+            ></div>
+          </div>
+
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            id="btnCargarHana"
+            type="button"
+            class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all duration-150 flex items-center gap-2 disabled:opacity-50"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span id="labelBtnCargarHana">Procesar información</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mensaje de resultado del procesamiento -->
+      <div id="hanaAlert" class="hidden mt-4 p-3.5 rounded-xl text-sm"></div>
+    </section>
+
+    <!-- Paso 5: Resultados -->
+    <section id="resultadosSection" class="hidden space-y-4">
+      <!-- Tarjetas resumen dinámicas -->
+      <div id="cardsContainer" class="grid grid-cols-2 md:grid-cols-5 gap-4"></div>
+
+      <!-- Tabla de registros con Scroll Virtual -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+          <div class="flex items-center gap-2.5">
+            <h2 id="tablaTitulo" class="font-semibold text-slate-800">Detalle por Unidad</h2>
+            <span id="loadingBadge" class="hidden text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 animate-pulse">
+              Actualizando...
+            </span>
+          </div>
+          <span id="tablaSubtitulo" class="text-xs text-slate-500"></span>
+        </div>
+        <div id="tableScrollContainer" class="overflow-auto max-h-[560px] custom-scroll relative">
+          <table class="min-w-full text-sm border-separate border-spacing-0">
+            <thead id="tablaHead" class="bg-slate-800 text-white sticky top-0 z-10"></thead>
+            <tbody id="tablaBody" class="bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <button
+    id="btnTerminar"
+    type="button"
+    class="hidden fixed bottom-6 right-6 z-40 px-5 py-3 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold shadow-lg transition focus:outline-none focus:ring-4 focus:ring-amber-300"
+  >
+    Terminar
+  </button>
+
+  <!-- Modal de Confirmación de Duplicados -->
+  <div id="modalDuplicados" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden">
+      <div class="px-6 py-4 bg-amber-50 border-b border-amber-200 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-amber-900">Registros duplicados detectados</h3>
+          <p id="modalDupSubtitulo" class="text-xs text-amber-800"></p>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <p id="modalDupMensaje" class="text-sm text-slate-700"></p>
+
+        <div class="border border-slate-200 rounded-lg overflow-hidden max-h-56 overflow-y-auto custom-scroll">
+          <table class="min-w-full text-xs">
+            <thead class="bg-slate-100 text-slate-700 sticky top-0">
+              <tr>
+                <th class="px-3 py-2 text-left">Año</th>
+                <th class="px-3 py-2 text-left">Mes</th>
+                <th class="px-3 py-2 text-center">Centro de costos</th>
+                <th class="px-3 py-2 text-left">Unidad</th>
+                <th class="px-3 py-2 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody id="modalDupBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row justify-end gap-3">
+        <button
+          id="btnCancelarDup"
+          type="button"
+          class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-medium transition"
+        >
+          Cancelar carga
+        </button>
+        <button
+          id="btnContinuarValidos"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold shadow-sm transition"
+        >
+          Cargar solo registros válidos
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ventana con el resultado del procesamiento -->
+  <div id="modalResultado" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="modalResultadoTitulo">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div id="modalResultadoEncabezado" class="px-6 py-4 bg-emerald-50 border-b border-emerald-200">
+        <h3 id="modalResultadoTitulo" class="text-base font-bold text-emerald-900">Proceso finalizado</h3>
+      </div>
+      <div class="p-6 space-y-3">
+        <p id="modalResultadoMensaje" class="text-sm text-slate-700"></p>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button id="btnCerrarResultado" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentFileId = null;
+    let selectedAnio = null;
+    let selectedMes = "";
+    let aniosData = [];
+    let mesesData = [];
+
+    // Estado para Virtual Scrolling
+    const ROW_HEIGHT = 38;
+    const BUFFER_ROWS = 12;
+    let virtualRowsCache = [];
+    let currentMetricas = [];
+    let scrollScheduled = false;
+
+    const uploadForm = document.getElementById("uploadForm");
+    const statusAlert = document.getElementById("statusAlert");
+    const hanaAlert = document.getElementById("hanaAlert");
+    const selectorSection = document.getElementById("selectorSection");
+    const resultadosSection = document.getElementById("resultadosSection");
+    const btnProcesar = document.getElementById("btnProcesar");
+    const btnTerminar = document.getElementById("btnTerminar");
+    const btnCargarHana = document.getElementById("btnCargarHana");
+    const labelBtnCargarHana = document.getElementById("labelBtnCargarHana");
+    const tableScrollContainer = document.getElementById("tableScrollContainer");
+    const tablaBody = document.getElementById("tablaBody");
+    const loadingBadge = document.getElementById("loadingBadge");
+
+    // Dropdowns
+    const btnDropdownAnio = document.getElementById("btnDropdownAnio");
+    const labelDropdownAnio = document.getElementById("labelDropdownAnio");
+    const iconDropdownAnio = document.getElementById("iconDropdownAnio");
+    const menuDropdownAnio = document.getElementById("menuDropdownAnio");
+
+    const btnDropdownMes = document.getElementById("btnDropdownMes");
+    const labelDropdownMes = document.getElementById("labelDropdownMes");
+    const iconDropdownMes = document.getElementById("iconDropdownMes");
+    const menuDropdownMes = document.getElementById("menuDropdownMes");
+
+    // Modal Duplicados
+    const modalDuplicados = document.getElementById("modalDuplicados");
+    const modalDupSubtitulo = document.getElementById("modalDupSubtitulo");
+    const modalDupMensaje = document.getElementById("modalDupMensaje");
+    const modalDupBody = document.getElementById("modalDupBody");
+    const btnCancelarDup = document.getElementById("btnCancelarDup");
+    const btnContinuarValidos = document.getElementById("btnContinuarValidos");
+    const modalResultado = document.getElementById("modalResultado");
+    const modalResultadoEncabezado = document.getElementById("modalResultadoEncabezado");
+    const modalResultadoTitulo = document.getElementById("modalResultadoTitulo");
+    const modalResultadoMensaje = document.getElementById("modalResultadoMensaje");
+    const btnCerrarResultado = document.getElementById("btnCerrarResultado");
+
+    const numFormatter = new Intl.NumberFormat("es-MX");
+    function formatNumber(num) {
+      return numFormatter.format(Number(num || 0));
+    }
+
+    function showAlert(el, message, type = "info") {
+      const styles = {
+        info: "bg-blue-50 text-blue-800 border border-blue-200",
+        success: "bg-emerald-50 text-emerald-800 border border-emerald-200",
+        error: "bg-red-50 text-red-700 border border-red-200",
+      };
+      el.textContent = message;
+      el.className = `mt-4 p-3.5 rounded-xl text-sm ${styles[type] || styles.info}`;
+      el.classList.remove("hidden");
+    }
+
+    function actualizarEtiquetaBotonCarga() {
+      if (!selectedAnio) return;
+      labelBtnCargarHana.textContent = selectedMes
+        ? `Procesar ${selectedMes} de ${selectedAnio}`
+        : `Procesar año ${selectedAnio}`;
+    }
+
+    // --- Dropdowns Personalizados ---
+    function toggleMenu(menu, btn, icon, forceClose = false) {
+      const isOpen = !menu.classList.contains("hidden");
+      if (isOpen || forceClose) {
+        menu.classList.add("opacity-0", "scale-95", "-translate-y-1");
+        menu.classList.remove("opacity-100", "scale-100", "translate-y-0");
+        icon.classList.remove("rotate-180");
+        btn.setAttribute("aria-expanded", "false");
+        setTimeout(() => {
+          if (menu.classList.contains("opacity-0")) {
+            menu.classList.add("hidden");
+          }
+        }, 150);
+      } else {
+        if (btn.disabled) return;
+        menu.classList.remove("hidden");
+        btn.setAttribute("aria-expanded", "true");
+        icon.classList.add("rotate-180");
+        requestAnimationFrame(() => {
+          menu.classList.remove("opacity-0", "scale-95", "-translate-y-1");
+          menu.classList.add("opacity-100", "scale-100", "translate-y-0");
+        });
+      }
+    }
+
+    function closeAllMenus() {
+      toggleMenu(menuDropdownAnio, btnDropdownAnio, iconDropdownAnio, true);
+      toggleMenu(menuDropdownMes, btnDropdownMes, iconDropdownMes, true);
+    }
+
+    btnDropdownAnio.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleMenu(menuDropdownMes, btnDropdownMes, iconDropdownMes, true);
+      toggleMenu(menuDropdownAnio, btnDropdownAnio, iconDropdownAnio);
+    });
+
+    btnDropdownMes.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleMenu(menuDropdownAnio, btnDropdownAnio, iconDropdownAnio, true);
+      toggleMenu(menuDropdownMes, btnDropdownMes, iconDropdownMes);
+    });
+
+    document.addEventListener("click", closeAllMenus);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeAllMenus();
+        modalDuplicados.classList.add("hidden");
+        modalResultado.classList.add("hidden");
+      }
+    });
+
+    function renderMenuAnios() {
+      menuDropdownAnio.innerHTML = aniosData
+        .map((item) => {
+          const isSelected = String(item.anio) === String(selectedAnio);
+          return `
+            <button
+              type="button"
+              data-anio="${item.anio}"
+              class="w-full px-3.5 py-2 text-sm flex items-center justify-between transition-colors ${
+                isSelected
+                  ? "bg-blue-50 text-blue-700 font-semibold"
+                  : "text-slate-700 hover:bg-slate-50"
+              }"
+            >
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 ${isSelected ? "text-blue-600" : "text-transparent"}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                ${item.anio}
+              </span>
+              <span class="text-xs px-2 py-0.5 rounded-full ${
+                isSelected ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-500"
+              }">
+                ${formatNumber(item.registros)} reg.
+              </span>
+            </button>
+          `;
+        })
+        .join("");
+
+      menuDropdownAnio.querySelectorAll("button").forEach((opt) => {
+        opt.addEventListener("click", () => {
+          const nuevoAnio = opt.getAttribute("data-anio");
+          closeAllMenus();
+          if (String(nuevoAnio) !== String(selectedAnio)) {
+            selectedAnio = nuevoAnio;
+            selectedMes = "";
+            const info = aniosData.find((a) => String(a.anio) === String(selectedAnio));
+            labelDropdownAnio.innerHTML = `${info.anio} <span class="text-slate-400 font-normal">(${formatNumber(info.registros)} registros)</span>`;
+            renderMenuAnios();
+            consultarDatosAutomatico();
+          }
+        });
+      });
+    }
+
+    function enableDropdownMes(meses) {
+      mesesData = meses;
+      btnDropdownMes.disabled = false;
+      labelDropdownMes.className = "font-medium text-slate-800 truncate";
+      labelDropdownMes.textContent = selectedMes
+        ? selectedMes
+        : `Todos los meses (${meses.length})`;
+      renderMenuMeses();
+    }
+
+    function renderMenuMeses() {
+      const opciones = [
+        { value: "", label: `Todos los meses (${mesesData.length})` },
+        ...mesesData.map((m) => ({ value: m, label: m }))
+      ];
+
+      menuDropdownMes.innerHTML = opciones
+        .map((opt) => {
+          const isSelected = opt.value === selectedMes;
+          return `
+            <button
+              type="button"
+              data-mes="${opt.value}"
+              class="w-full px-3.5 py-2 text-sm flex items-center gap-2 text-left transition-colors ${
+                isSelected
+                  ? "bg-blue-50 text-blue-700 font-semibold"
+                  : "text-slate-700 hover:bg-slate-50"
+              }"
+            >
+              <svg class="w-4 h-4 shrink-0 ${isSelected ? "text-blue-600" : "text-transparent"}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              <span>${opt.label}</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      menuDropdownMes.querySelectorAll("button").forEach((opt) => {
+        opt.addEventListener("click", () => {
+          const nuevoMes = opt.getAttribute("data-mes");
+          closeAllMenus();
+          if (nuevoMes !== selectedMes) {
+            selectedMes = nuevoMes;
+            labelDropdownMes.textContent = selectedMes
+              ? selectedMes
+              : `Todos los meses (${mesesData.length})`;
+            renderMenuMeses();
+            consultarDatosAutomatico();
+          }
+        });
+      });
+    }
+
+    // --- Virtual Scrolling ---
+    function prepararFilasVirtuales(registros, metricas) {
+      let mesAnterior = null;
+      let bloqueAlterno = false;
+
+      return registros.map((r, idx) => {
+        const cambioMes = r["Mes"] !== mesAnterior;
+        if (cambioMes) {
+          if (mesAnterior !== null) {
+            bloqueAlterno = !bloqueAlterno;
+          }
+          mesAnterior = r["Mes"];
+        }
+
+        const bgBloque = bloqueAlterno ? "bg-sky-50/75" : "bg-white";
+        const bordeCelda = cambioMes && idx > 0
+          ? "border-t-2 border-t-blue-400"
+          : "border-t border-t-slate-100";
+
+        const badgeMes = cambioMes
+          ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-semibold rounded-md ${
+              bloqueAlterno ? "bg-blue-100 text-blue-800" : "bg-slate-200 text-slate-800"
+            }"><span>${r["Mes"]}</span><span class="opacity-65 font-mono">(${r["MesNum"]})</span></span>`
+          : `<span class="text-slate-600">${r["Mes"]} <span class="text-xs text-slate-400 font-mono">(${r["MesNum"]})</span></span>`;
+
+        const celdasMetricas = metricas
+          .map((col) => {
+            const esTotal = col === "Total";
+            return `<td class="px-4 h-[38px] whitespace-nowrap text-right ${bordeCelda} ${
+              esTotal ? "font-semibold text-slate-900" : "text-slate-700"
+            }">${formatNumber(r[col])}</td>`;
+          })
+          .join("");
+
+        return `
+          <tr class="${bgBloque} hover:bg-amber-50/70">
+            <td class="px-4 h-[38px] whitespace-nowrap text-slate-700 ${bordeCelda}">${r["Año"]}</td>
+            <td class="px-4 h-[38px] whitespace-nowrap font-medium ${bordeCelda}">${badgeMes}</td>
+            <td class="px-4 h-[38px] whitespace-nowrap text-center font-mono text-slate-700 ${bordeCelda}">${r["Centro de costos"]}</td>
+            <td class="px-4 h-[38px] whitespace-nowrap text-slate-800 ${bordeCelda}">${r["Unidad"]}</td>
+            ${celdasMetricas}
+          </tr>
+        `;
+      });
+    }
+
+    function renderizarVentanaVisible() {
+      const total = virtualRowsCache.length;
+      if (total === 0) {
+        tablaBody.innerHTML = "";
+        return;
+      }
+
+      const scrollTop = tableScrollContainer.scrollTop;
+      const viewportHeight = tableScrollContainer.clientHeight || 560;
+
+      const startIdx = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - BUFFER_ROWS);
+      const endIdx = Math.min(
+        total,
+        Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + BUFFER_ROWS
+      );
+
+      const topHeight = startIdx * ROW_HEIGHT;
+      const bottomHeight = (total - endIdx) * ROW_HEIGHT;
+      const colSpan = 4 + currentMetricas.length;
+
+      const topSpacer = topHeight > 0
+        ? `<tr aria-hidden="true"><td colspan="${colSpan}" style="height:${topHeight}px;padding:0;border:0;"></td></tr>`
+        : "";
+      const bottomSpacer = bottomHeight > 0
+        ? `<tr aria-hidden="true"><td colspan="${colSpan}" style="height:${bottomHeight}px;padding:0;border:0;"></td></tr>`
+        : "";
+
+      tablaBody.innerHTML =
+        topSpacer +
+        virtualRowsCache.slice(startIdx, endIdx).join("") +
+        bottomSpacer;
+    }
+
+    tableScrollContainer.addEventListener("scroll", () => {
+      if (!scrollScheduled) {
+        scrollScheduled = true;
+        requestAnimationFrame(() => {
+          renderizarVentanaVisible();
+          scrollScheduled = false;
+        });
+      }
+    }, { passive: true });
+
+    // --- Consulta automática al cambiar filtros ---
+    async function consultarDatosAutomatico() {
+      if (!currentFileId || !selectedAnio) return;
+
+      actualizarEtiquetaBotonCarga();
+      loadingBadge.classList.remove("hidden");
+      hanaAlert.classList.add("hidden");
+
+      try {
+        const query = selectedMes ? `?mes=${encodeURIComponent(selectedMes)}` : "";
+        const res = await fetch(`/datos/${currentFileId}/${selectedAnio}${query}`);
+        const data = await res.json();
+
+        if (!data.ok) {
+          showAlert(statusAlert, data.error, "error");
+          return;
+        }
+
+        enableDropdownMes(data.meses_disponibles);
+
+        const cardsContainer = document.getElementById("cardsContainer");
+        let cardsHtml = `
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500 uppercase">Registros a cargar</p>
+            <p class="text-xl font-bold text-slate-900 mt-1">${formatNumber(data.total_filas)}</p>
+          </div>
+        `;
+
+        data.metricas.forEach((col) => {
+          const esTotal = col === "Total";
+          cardsHtml += `
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm ${esTotal ? "col-span-2 md:col-span-1" : ""}">
+              <p class="text-xs text-slate-500 uppercase">${col}</p>
+              <p class="text-xl font-bold ${esTotal ? "text-blue-700" : "text-slate-900"} mt-1">
+                ${formatNumber(data.totales[col])}
+              </p>
+            </div>
+          `;
+        });
+        cardsContainer.innerHTML = cardsHtml;
+
+        currentMetricas = data.metricas;
+        const tablaHead = document.getElementById("tablaHead");
+        tablaHead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3 text-left font-medium border-b border-slate-700">Año</th>
+            <th class="px-4 py-3 text-left font-medium border-b border-slate-700">Mes (Cód.)</th>
+            <th class="px-4 py-3 text-center font-medium border-b border-slate-700">Centro de costos</th>
+            <th class="px-4 py-3 text-left font-medium border-b border-slate-700">Unidad</th>
+            ${data.metricas.map((col) => `<th class="px-4 py-3 text-right font-medium border-b border-slate-700">${col}</th>`).join("")}
+          </tr>
+        `;
+
+        document.getElementById("tablaTitulo").textContent =
+          `Vista previa — Año ${data.anio}` + (selectedMes ? ` (${selectedMes})` : " (Todos los meses)");
+        document.getElementById("tablaSubtitulo").textContent =
+          `${formatNumber(data.total_filas)} filas listas para cargar`;
+
+        virtualRowsCache = prepararFilasVirtuales(data.registros, data.metricas);
+        resultadosSection.classList.remove("hidden");
+        tableScrollContainer.scrollTop = 0;
+        renderizarVentanaVisible();
+      } catch (err) {
+        showAlert(statusAlert, "Error al actualizar la vista previa.", "error");
+      } finally {
+        loadingBadge.classList.add("hidden");
+      }
+    }
+
+    // --- Subir Excel ---
+    uploadForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("excelFile");
+      if (!fileInput.files.length) return;
+
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+      const archivoAnteriorId = currentFileId;
+
+      btnProcesar.disabled = true;
+      btnProcesar.textContent = "Analizando archivo...";
+      resultadosSection.classList.add("hidden");
+      hanaAlert.classList.add("hidden");
+      closeAllMenus();
+
+      try {
+        const res = await fetch("/upload", { method: "POST", body: formData });
+        const data = await res.json();
+
+        if (!data.ok) {
+          showAlert(statusAlert, data.error, "error");
+          selectorSection.classList.add("hidden");
+          return;
+        }
+
+        if (archivoAnteriorId) limpiarArchivoPorId(archivoAnteriorId);
+        currentFileId = data.file_id;
+        btnTerminar.classList.remove("hidden");
+        aniosData = data.anios;
+        selectedMes = "";
+        const notaEmpresa = data.empresa ? ` [${data.empresa}]` : "";
+
+        showAlert(
+          statusAlert,
+          `Archivo "${data.filename}"${notaEmpresa} leído correctamente. Se detectaron ${data.anios.length} años y ${formatNumber(data.total_registros)} registros válidos.`,
+          "info"
+        );
+
+        selectedAnio = aniosData[0].anio;
+        labelDropdownAnio.innerHTML = `${aniosData[0].anio} <span class="text-slate-400 font-normal">(${formatNumber(aniosData[0].registros)} registros)</span>`;
+        renderMenuAnios();
+
+        selectorSection.classList.remove("hidden");
+        // Cargar automáticamente el primer año detectado
+        await consultarDatosAutomatico();
+      } catch (err) {
+        showAlert(statusAlert, "Error de conexión al procesar el archivo.", "error");
+      } finally {
+        btnProcesar.disabled = false;
+        btnProcesar.textContent = "Leer archivo";
+      }
+    });
+
+    // --- Carga hacia SAP HANA ---
+    async function ejecutarCargaHana(ignorarDuplicados = false) {
+      if (!currentFileId || !selectedAnio) return;
+
+      btnCargarHana.disabled = true;
+      btnContinuarValidos.disabled = true;
+      labelBtnCargarHana.textContent = "Procesando información...";
+      hanaAlert.classList.add("hidden");
+
+      try {
+        const res = await fetch("/cargar-hana", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            file_id: currentFileId,
+            anio: selectedAnio,
+            mes: selectedMes,
+            ignorar_duplicados: ignorarDuplicados,
+          }),
+        });
+
+        const data = await res.json();
+
+        if (res.status === 409 && data.requiere_confirmacion) {
+          modalDupSubtitulo.textContent = `Se encontraron ${formatNumber(data.total_duplicados)} filas en conflicto`;
+          modalDupMensaje.textContent = data.mensaje;
+          btnContinuarValidos.textContent = `Cargar solo ${formatNumber(data.total_validos)} registros válidos`;
+
+          modalDupBody.innerHTML = data.duplicados
+            .map(
+              (d) => `
+              <tr>
+                <td class="px-3 py-1.5 text-slate-700">${d["Año"]}</td>
+                <td class="px-3 py-1.5 text-slate-700">${d["Mes"]} (${d["MesNum"]})</td>
+                <td class="px-3 py-1.5 text-center font-mono text-slate-700">${d["Centro de costos"]}</td>
+                <td class="px-3 py-1.5 text-slate-800">${d["Unidad"]}</td>
+                <td class="px-3 py-1.5 text-right font-semibold text-slate-900">${formatNumber(d["Total"])}</td>
+              </tr>
+            `
+            )
+            .join("");
+
+          modalDuplicados.classList.remove("hidden");
+          return;
+        }
+
+        modalDuplicados.classList.add("hidden");
+
+        if (!data.ok) {
+          showAlert(hanaAlert, data.error, "error");
+          return;
+        }
+
+        modalResultadoTitulo.textContent = data.aviso ? "Proceso incompleto" : "Proceso finalizado";
+        modalResultadoEncabezado.className = data.aviso
+          ? "px-6 py-4 bg-amber-50 border-b border-amber-200"
+          : "px-6 py-4 bg-emerald-50 border-b border-emerald-200";
+        modalResultadoTitulo.className = data.aviso
+          ? "text-base font-bold text-amber-900"
+          : "text-base font-bold text-emerald-900";
+        modalResultadoMensaje.textContent = data.aviso
+          ? "La información se guardó, pero no se pudo completar el proceso. Inténtalo de nuevo más tarde o contacta a soporte."
+          : (data.mensaje || "La información se procesó.");
+        modalResultado.classList.remove("hidden");
+      } catch (err) {
+        modalDuplicados.classList.add("hidden");
+      showAlert(hanaAlert, "No se pudo completar la operación. Inténtalo de nuevo y, si el problema continúa, contacta a soporte.", "error");
+      } finally {
+        btnCargarHana.disabled = false;
+        btnContinuarValidos.disabled = false;
+        actualizarEtiquetaBotonCarga();
+      }
+    }
+
+    btnCargarHana.addEventListener("click", () => ejecutarCargaHana(false));
+
+    function limpiarArchivoPorId(fileId) {
+      if (!fileId) return;
+      fetch("/limpiar-archivo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ file_id: fileId }),
+      }).catch(() => {});
+    }
+
+    btnCancelarDup.addEventListener("click", () => {
+      modalDuplicados.classList.add("hidden");
+      showAlert(hanaAlert, "Operación cancelada. No se procesó la información.", "info");
+    });
+
+    window.addEventListener("pagehide", () => {
+      if (!currentFileId) return;
+      const payload = new Blob(
+        [JSON.stringify({ file_id: currentFileId })],
+        { type: "application/json" }
+      );
+      navigator.sendBeacon("/limpiar-archivo", payload);
+    });
+
+    btnCerrarResultado.addEventListener("click", () => {
+      modalResultado.classList.add("hidden");
+    });
+
+    btnTerminar.addEventListener("click", async () => {
+      btnTerminar.disabled = true;
+      btnTerminar.textContent = "Finalizando...";
+      if (currentFileId) {
+        try {
+          await fetch("/limpiar-archivo", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ file_id: currentFileId }),
+          });
+        } catch (err) {
+          // La limpieza de respaldo también se ejecuta al salir de la página.
+        }
+      }
+      window.location.reload();
+    });
+
+    modalResultado.addEventListener("click", (e) => {
+      if (e.target === modalResultado) modalResultado.classList.add("hidden");
+    });
+
+    btnContinuarValidos.addEventListener("click", () => {
+      ejecutarCargaHana(true);
+    });
+  </script>
+</body>
+</html>
